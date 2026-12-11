@@ -122,6 +122,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$PREFIX/include"
           export LDFLAGS="-static -L$PREFIX/lib"
@@ -141,17 +142,23 @@ jobs:
           )
 
           nft_binary=nftables-src/src/.libs/nft
+          ls -l nftables-src/src/.libs
           test -x "$nft_binary"
+          file "$nft_binary"
           "$STRIP" --strip-unneeded "$nft_binary"
+          echo 'NDK strip completed'
           readelf -h "$nft_binary" | grep -q 'Machine:.*AArch64'
+          echo 'AArch64 ELF check passed'
           if readelf -l "$nft_binary" | grep -q 'INTERP'; then
             echo 'Expected a static Android executable, but ELF contains an interpreter.' >&2
             exit 1
           fi
+          echo 'Static interpreter check passed'
           if readelf -d "$nft_binary" 2>&1 | grep -q '(NEEDED)'; then
             echo 'Expected static linkage, but ELF still has dynamic dependencies.' >&2
             exit 1
           fi
+          echo 'Static dependency check passed'
 
           mkdir -p dist
           install -m 0755 "$nft_binary" dist/nft
