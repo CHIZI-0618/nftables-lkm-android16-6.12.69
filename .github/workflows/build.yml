@@ -37,6 +37,12 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends bpftool
+          # The published DDK image's source checkout is marked dirty, while
+          # its kdir kernel.release is the clean release used by verify.py.
+          # Keep the upstream verifier unchanged and make this ephemeral
+          # container emit that same release for module vermagic.
+          sed -i 's/^CONFIG_LOCALVERSION_AUTO=y$/CONFIG_LOCALVERSION_AUTO=n/' \
+            "/opt/ddk/kdir/${DDK_TARGET}/include/config/auto.conf"
 
       - name: Build, verify and package
         shell: bash
