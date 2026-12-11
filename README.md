@@ -4,7 +4,7 @@ Out-of-tree `nf_tables` + `nf_flow_table` + `nft_gki_shim` LKM set built against
 
 ## Target Device Extraction (`boot.img` -> `inputs/`)
 
-Place the device's original `boot.img` at `nftables-android16-6.12/boot.img` (gitignored) and extract the real kernel tables:
+Place the device's original `boot.img` at the repository root and extract the real kernel tables:
 
 ```bash
 python3 scripts/extract_boot.py
@@ -49,6 +49,15 @@ python3 scripts/package.py
 
 - `magisk/nftables-android16-6.12-magisk-v1.0.zip`: stores 22 `.ko` under `$MODDIR/modules/` and loads in topological dependency order at `post-fs-data` on boot.
 - `magisk/nftables-android16-6.12-magisk-v1.0-hotload.zip`: `SKIPUNZIP=1`, extracts 22 `.ko` directly to `/data/local/tmp/nftables-android16-6.12/modules/`, hot-loads in-place in topological dependency order during `customize.sh` (`BOOTMODE=true`), and persists at `post-fs-data` on reboot.
+
+## GitHub Actions Artifacts
+
+The repository tracks the device `boot.img` as the input needed for the real-target build. The workflow follows the upstream `extract_boot.py` → `build.py` → `verify.py` → `package.py` flow, fails instead of falling back to DDK-only mode, and checks that all 22 real-target modules pass verification before packaging. It publishes two ZIP files in one Actions artifact:
+
+- `nftables-android16-6.12-diagnostics.zip`: compiled `.ko` files and `modules.dep` from `output/`, verification reports, the build log, and the target config/symbol-version/summary inputs useful for diagnosis. It excludes `boot.img` and the extracted kernel image, kallsyms, and BTF payloads.
+- `nftables-android16-6.12-magisk-modules.zip`: an outer ZIP containing the two installable Magisk ZIPs listed above, unchanged.
+
+If the image or extraction fails, the workflow still uploads the diagnostics produced so far. The boot image is used only as a build input and is not copied into the published artifacts; extracted kernel payloads are also excluded from diagnostics.
 
 ## Runtime Requirements
 

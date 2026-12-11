@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build.yml'
       - '.gitignore'
       - 'README.md'
+      - 'boot.img'
       - 'load.sh'
       - 'patches/**'
       - 'scripts/**'
@@ -36,7 +37,7 @@ jobs:
         shell: bash
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends bpftool
+          apt-get install -y --no-install-recommends bpftool zip
           # The published DDK image's source checkout is marked dirty, while
           # its kdir kernel.release is the clean release used by verify.py.
           # Keep the upstream verifier unchanged and make this ephemeral
@@ -60,41 +61,61 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          test -s boot.img || {
+            echo '::error::boot.img is required; refusing to silently run DDK-only mode.'
+            exit 1
+          }
           {
-            if [ -f boot.img ]; then
-              python3 scripts/extract_boot.py boot.img
-            else
-              echo 'boot.img not present; using upstream DDK-only mode'
-            fi
+            python3 scripts/extract_boot.py boot.img
             JOBS="${JOBS:-8}" LOCALVERSION= DDK_TARGET="$DDK_TARGET" \
               python3 scripts/build.py
+            python3 -c 'import json; s=json.load(open("reports/build-summary.json")); assert (s.get("mode"), s.get("module_count")) == ("real-target", 22), s; print("Confirmed real-target build: 22 modules")'
             DDK_TARGET="$DDK_TARGET" python3 scripts/verify.py
-            if [ -f boot.img ]; then
-              python3 scripts/package.py
-            else
-              echo 'boot.img not present; skipping upstream package.py (DDK-only has 21 modules)'
-            fi
+            python3 -c 'import json; s=json.load(open("reports/verification.json")); assert (s.get("mode"), s.get("objective_static"), s.get("module_count")) == ("real-target", "pass", 22), s; print("Confirmed real-target verification: 22 modules passed")'
+            python3 scripts/package.py
           } 2>&1 | tee build.log
 
-      - name: Upload build diagnostics
+      - name: Assemble diagnostic and Magisk ZIP bundles
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          standard_zip='magisk/nftables-android16-6.12-magisk-v1.0.zip'
+          hotload_zip='magisk/nftables-android16-6.12-magisk-v1.0-hotload.zip'
+
+          # Keep build products and verification evidence together, while
+          # excluding the private boot image and extracted kernel payloads.
+          diagnostic_paths=()
+          for path in output reports build.log inputs/target.config \
+              inputs/Module.symvers inputs/boot-image/summary.json; do
+            if [ -e "$path" ]; then
+              diagnostic_paths+=("$path")
+            fi
+          done
+          if [ "${#diagnostic_paths[@]}" -gt 0 ]; then
+            zip -qr artifacts/nftables-android16-6.12-diagnostics.zip "${diagnostic_paths[@]}"
+          else
+            printf '%s\n' 'Build stopped before producing compiler diagnostics; inspect the GitHub Actions log.' \
+              > artifacts/README.txt
+            zip -q artifacts/nftables-android16-6.12-diagnostics.zip artifacts/README.txt
+          fi
+
+          # This outer ZIP contains the two original, installable ZIPs when
+          # the upstream real-target package step ran successfully.
+          if [ -s "$standard_zip" ] && [ -s "$hotload_zip" ]; then
+            zip -qj artifacts/nftables-android16-6.12-magisk-modules.zip \
+              "$standard_zip" "$hotload_zip"
+          else
+            echo 'Magisk bundle not produced because upstream package.py did not create both module ZIPs.'
+          fi
+
+      - name: Upload ZIP bundles
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: nftables-android16-6.12-build-log-${{ github.run_number }}
-          path: build.log
-          if-no-files-found: warn
-          retention-days: 7
-
-      - name: Upload build outputs
-        uses: actions/upload-artifact@v4
-        with:
           name: nftables-android16-6.12-${{ github.run_number }}
-          path: |
-            output/
-            reports/
-            inputs/target.config
-            inputs/Module.symvers
-            inputs/boot-image/summary.json
-            magisk/*.zip
-          if-no-files-found: error
+          path: artifacts/*.zip
+          if-no-files-found: warn
           retention-days: 14
