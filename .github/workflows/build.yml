@@ -46,6 +46,13 @@ jobs:
           # The DDK kdir also carries a generated localversion file; remove
           # only that container-local generated marker.
           rm -f "/opt/ddk/kdir/${DDK_TARGET}/include/config/localversion"
+          for generated in \
+            "/opt/ddk/kdir/${DDK_TARGET}/include/config/kernel.release" \
+            "/opt/ddk/kdir/${DDK_TARGET}/include/generated/utsrelease.h"; do
+            if [ -f "$generated" ]; then
+              sed -i 's/-dirty\([" ]\|$\)/\1/g' "$generated"
+            fi
+          done
 
       - name: Build, verify and package
         shell: bash
