@@ -1,7 +1,77 @@
 diff --git a/include/headers.h b/include/headers.h
-index 13324c7..2c95ccf 100644
+index 13324c7..e9a8838 100644
 --- a/include/headers.h
 +++ b/include/headers.h
+@@ -7,18 +7,18 @@
+ # define IPPROTO_UDPLITE	136
+ #endif
+ 
+-enum tcp_hdr_flags {
+-	TCP_FLAG_FIN	= 0x01,
+-	TCP_FLAG_SYN	= 0x02,
+-	TCP_FLAG_RST	= 0x04,
+-	TCP_FLAG_PSH	= 0x08,
+-	TCP_FLAG_ACK	= 0x10,
+-	TCP_FLAG_URG	= 0x20,
+-	TCP_FLAG_ECN	= 0x40,
+-	TCP_FLAG_CWR	= 0x80,
++enum nft_tcp_hdr_flags {
++	NFT_TCP_FLAG_FIN	= 0x01,
++	NFT_TCP_FLAG_SYN	= 0x02,
++	NFT_TCP_FLAG_RST	= 0x04,
++	NFT_TCP_FLAG_PSH	= 0x08,
++	NFT_TCP_FLAG_ACK	= 0x10,
++	NFT_TCP_FLAG_URG	= 0x20,
++	NFT_TCP_FLAG_ECN	= 0x40,
++	NFT_TCP_FLAG_CWR	= 0x80,
+ };
+ 
+-struct ip_auth_hdr {
++struct nft_ip_auth_hdr {
+ 	uint8_t 	nexthdr;
+ 	uint8_t 	hdrlen;
+ 	uint16_t	reserved;
+@@ -26,12 +26,12 @@ struct ip_auth_hdr {
+ 	uint32_t	seq_no;
+ };
+ 
+-struct ip_esp_hdr {
++struct nft_ip_esp_hdr {
+ 	uint32_t	spi;
+ 	uint32_t	seq_no;
+ };
+ 
+-struct ip_comp_hdr {
++struct nft_ip_comp_hdr {
+ 	uint8_t		nexthdr;
+ 	uint8_t		flags;
+ 	uint16_t	cpi;
+@@ -55,7 +55,7 @@ enum dccp_pkt_type {
+ 	DCCP_PKT_INVALID,
+ };
+ 
+-struct dccp_hdr {
++struct nft_dccp_hdr {
+ 	uint16_t	dccph_sport,
+ 			dccph_dport;
+ 	uint8_t		dccph_doff;
+@@ -73,14 +73,14 @@ struct dccp_hdr {
+ # define IPPROTO_SCTP 132
+ #endif
+ 
+-struct sctphdr {
++struct nft_sctphdr {
+ 	uint16_t	source;
+ 	uint16_t	dest;
+ 	uint32_t	vtag;
+ 	uint32_t	checksum;
+ };
+ 
+-struct arp_hdr {
++struct nft_arp_hdr {
+ 	uint16_t	htype;
+ 	uint16_t	ptype;
+ 	uint8_t		hlen;
 @@ -92,7 +92,7 @@ struct arp_hdr {
  	uint32_t	tpa;
  } __attribute__((__packed__));
@@ -11,10 +81,11 @@ index 13324c7..2c95ccf 100644
  	uint8_t		version:4,
  			priority:4;
  	uint8_t		flow_lbl[3];
-@@ -105,6 +105,17 @@ struct ipv6hdr {
+@@ -105,7 +105,18 @@ struct ipv6hdr {
  	struct in6_addr	daddr;
  };
  
+-struct vlan_hdr {
 +/* RFC 2460 Type 0 routing header, independent of libc headers. */
 +struct nft_ip6_rthdr0 {
 +	uint8_t		ip6r0_nxt;
@@ -26,11 +97,30 @@ index 13324c7..2c95ccf 100644
 +	struct in6_addr	ip6r0_addr[0];
 +};
 +
- struct vlan_hdr {
++struct nft_vlan_hdr {
  	uint16_t	vlan_id:12,
  			vlan_cfi:1,
+ 			vlan_pcp:3;
+@@ -116,7 +127,7 @@ struct vlan_hdr {
+ # define IPPROTO_MH 135
+ #endif
+ 
+-struct ip6_mh {
++struct nft_ip6_mh {
+ 	uint8_t		ip6mh_proto;
+ 	uint8_t		ip6mh_hdrlen;
+ 	uint8_t		ip6mh_type;
+@@ -127,7 +138,7 @@ struct ip6_mh {
+ };
+ 
+ /* Type 4 Routing header - well known as srh */
+-struct ip6_rt4 {
++struct nft_ip6_rt4 {
+ 	uint8_t		ip6r4_nxt;		/* next header			*/
+ 	uint8_t		ip6r4_len;		/* length in units of 8 octets	*/
+ 	uint8_t		ip6r4_type;		/* always zero			*/
 diff --git a/src/exthdr.c b/src/exthdr.c
-index c7d876a..233c38e 100644
+index c7d876a..c5b6b4c 100644
 --- a/src/exthdr.c
 +++ b/src/exthdr.c
 @@ -471,7 +471,7 @@ const struct exthdr_desc exthdr_rt2 = {
@@ -42,10 +132,165 @@ index c7d876a..233c38e 100644
  
  const struct exthdr_desc exthdr_rt0 = {
  	.name           = "rt0",
+@@ -486,7 +486,7 @@ const struct exthdr_desc exthdr_rt0 = {
+ };
+ 
+ #define RT4_FIELD(__name, __member, __dtype) \
+-	HDR_TEMPLATE(__name, __dtype, struct ip6_rt4, __member)
++	HDR_TEMPLATE(__name, __dtype, struct nft_ip6_rt4, __member)
+ 
+ const struct exthdr_desc exthdr_rt4 = {
+ 	.name		= "srh",
+@@ -574,7 +574,7 @@ const struct exthdr_desc exthdr_dst = {
+  */
+ 
+ #define MH_FIELD(__name, __member, __dtype) \
+-	HDR_TEMPLATE(__name, __dtype, struct ip6_mh, __member)
++	HDR_TEMPLATE(__name, __dtype, struct nft_ip6_mh, __member)
+ 
+ static const struct symbol_table mh_type_tbl = {
+ 	.base		= BASE_DECIMAL,
+diff --git a/src/libnftables.c b/src/libnftables.c
+index db9ee38..37952e2 100644
+--- a/src/libnftables.c
++++ b/src/libnftables.c
+@@ -272,6 +272,7 @@ struct nft_ctx *nft_ctx_new(uint32_t flags)
+ 	return ctx;
+ }
+ 
++#if !defined(__ANDROID__) && !defined(__BIONIC__)
+ static ssize_t cookie_write(void *cptr, const char *buf, size_t buflen)
+ {
+ 	struct cookie *cookie = cptr;
+@@ -320,6 +321,15 @@ static int init_cookie(struct cookie *cookie)
+ 
+ 	return 0;
+ }
++#else
++/* Bionic does not provide glibc's fopencookie API. The Android nft binary
++ * uses FILE output directly; libnftables output-buffer APIs report failure. */
++static int init_cookie(struct cookie *cookie)
++{
++	(void)cookie;
++	return 1;
++}
++#endif
+ 
+ static int exit_cookie(struct cookie *cookie)
+ {
 diff --git a/src/proto.c b/src/proto.c
-index 05ddb07..c5ab705 100644
+index 05ddb07..da7755c 100644
 --- a/src/proto.c
 +++ b/src/proto.c
+@@ -322,7 +322,7 @@ const struct proto_desc *proto_ctx_find_conflict(struct proto_ctx *ctx,
+  */
+ 
+ #define AHHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct ip_auth_hdr, __member)
++	HDR_FIELD(__name, struct nft_ip_auth_hdr, __member)
+ 
+ const struct proto_desc proto_ah = {
+ 	.name		= "ah",
+@@ -340,7 +340,7 @@ const struct proto_desc proto_ah = {
+ 		PROTO_LINK(IPPROTO_SCTP,	&proto_sctp),
+ 	},
+ 	.templates	= {
+-		[AHHDR_NEXTHDR]		= INET_PROTOCOL("nexthdr", struct ip_auth_hdr, nexthdr),
++		[AHHDR_NEXTHDR]		= INET_PROTOCOL("nexthdr", struct nft_ip_auth_hdr, nexthdr),
+ 		[AHHDR_HDRLENGTH]	= AHHDR_FIELD("hdrlength", hdrlen),
+ 		[AHHDR_RESERVED]	= AHHDR_FIELD("reserved", reserved),
+ 		[AHHDR_SPI]		= AHHDR_FIELD("spi", spi),
+@@ -359,7 +359,7 @@ const struct proto_desc proto_ah = {
+  */
+ 
+ #define ESPHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct ip_esp_hdr, __member)
++	HDR_FIELD(__name, struct nft_ip_esp_hdr, __member)
+ 
+ const struct proto_desc proto_esp = {
+ 	.name		= "esp",
+@@ -376,7 +376,7 @@ const struct proto_desc proto_esp = {
+  */
+ 
+ #define COMPHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct ip_comp_hdr, __member)
++	HDR_FIELD(__name, struct nft_ip_comp_hdr, __member)
+ 
+ const struct proto_desc proto_comp = {
+ 	.name		= "comp",
+@@ -394,8 +394,8 @@ const struct proto_desc proto_comp = {
+ 		PROTO_LINK(IPPROTO_SCTP,	&proto_sctp),
+ 	},
+ 	.templates	= {
+-		[COMPHDR_NEXTHDR]	= INET_PROTOCOL("nexthdr", struct ip_comp_hdr, nexthdr),
+-		[COMPHDR_FLAGS]		= HDR_TEMPLATE("flags", &bitmask_type, struct ip_comp_hdr, flags),
++		[COMPHDR_NEXTHDR]	= INET_PROTOCOL("nexthdr", struct nft_ip_comp_hdr, nexthdr),
++		[COMPHDR_FLAGS]		= HDR_TEMPLATE("flags", &bitmask_type, struct nft_ip_comp_hdr, flags),
+ 		[COMPHDR_CPI]		= COMPHDR_FIELD("cpi", cpi),
+ 	},
+ };
+@@ -568,14 +568,14 @@ const struct proto_desc proto_udplite = {
+ static const struct symbol_table tcp_flag_tbl = {
+ 	.base		= BASE_HEXADECIMAL,
+ 	.symbols	= {
+-		SYMBOL("fin",	TCP_FLAG_FIN),
+-		SYMBOL("syn",	TCP_FLAG_SYN),
+-		SYMBOL("rst",	TCP_FLAG_RST),
+-		SYMBOL("psh",	TCP_FLAG_PSH),
+-		SYMBOL("ack",	TCP_FLAG_ACK),
+-		SYMBOL("urg",	TCP_FLAG_URG),
+-		SYMBOL("ecn",	TCP_FLAG_ECN),
+-		SYMBOL("cwr",	TCP_FLAG_CWR),
++		SYMBOL("fin",	NFT_TCP_FLAG_FIN),
++		SYMBOL("syn",	NFT_TCP_FLAG_SYN),
++		SYMBOL("rst",	NFT_TCP_FLAG_RST),
++		SYMBOL("psh",	NFT_TCP_FLAG_PSH),
++		SYMBOL("ack",	NFT_TCP_FLAG_ACK),
++		SYMBOL("urg",	NFT_TCP_FLAG_URG),
++		SYMBOL("ecn",	NFT_TCP_FLAG_ECN),
++		SYMBOL("cwr",	NFT_TCP_FLAG_CWR),
+ 		SYMBOL_LIST_END
+ 	},
+ };
+@@ -655,15 +655,15 @@ const struct datatype dccp_pkttype_type = {
+ 
+ 
+ #define DCCPHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct dccp_hdr, __member)
++	HDR_FIELD(__name, struct nft_dccp_hdr, __member)
+ 
+ const struct proto_desc proto_dccp = {
+ 	.name		= "dccp",
+ 	.id		= PROTO_DESC_DCCP,
+ 	.base		= PROTO_BASE_TRANSPORT_HDR,
+ 	.templates	= {
+-		[DCCPHDR_SPORT]		= INET_SERVICE("sport", struct dccp_hdr, dccph_sport),
+-		[DCCPHDR_DPORT]		= INET_SERVICE("dport", struct dccp_hdr, dccph_dport),
++		[DCCPHDR_SPORT]		= INET_SERVICE("sport", struct nft_dccp_hdr, dccph_sport),
++		[DCCPHDR_DPORT]		= INET_SERVICE("dport", struct nft_dccp_hdr, dccph_dport),
+ 		[DCCPHDR_TYPE]		= HDR_BITFIELD("type", &dccp_pkttype_type,
+ 						       (8 * BITS_PER_BYTE) + 3, 4),
+ 	},
+@@ -674,7 +674,7 @@ const struct proto_desc proto_dccp = {
+  */
+ 
+ #define SCTPHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct sctphdr, __member)
++	HDR_FIELD(__name, struct nft_sctphdr, __member)
+ 
+ const struct proto_desc proto_sctp = {
+ 	.name		= "sctp",
+@@ -683,8 +683,8 @@ const struct proto_desc proto_sctp = {
+ 	.checksum_key	= SCTPHDR_CHECKSUM,
+ 	.checksum_type  = NFT_PAYLOAD_CSUM_SCTP,
+ 	.templates	= {
+-		[SCTPHDR_SPORT]		= INET_SERVICE("sport", struct sctphdr, source),
+-		[SCTPHDR_DPORT]		= INET_SERVICE("dport", struct sctphdr, dest),
++		[SCTPHDR_SPORT]		= INET_SERVICE("sport", struct nft_sctphdr, source),
++		[SCTPHDR_DPORT]		= INET_SERVICE("dport", struct nft_sctphdr, dest),
+ 		[SCTPHDR_VTAG]		= SCTPHDR_FIELD("vtag", vtag),
+ 		[SCTPHDR_CHECKSUM]	= SCTPHDR_FIELD("checksum", checksum),
+ 	},
 @@ -945,11 +945,11 @@ const struct proto_desc proto_icmp6 = {
   */
  
@@ -70,3 +315,32 @@ index 05ddb07..c5ab705 100644
  		[IP6HDR_HOPLIMIT]	= IP6HDR_FIELD("hoplimit",	hop_limit),
  		[IP6HDR_SADDR]		= IP6HDR_ADDR("saddr",		saddr),
  		[IP6HDR_DADDR]		= IP6HDR_ADDR("daddr",		daddr),
+@@ -1073,9 +1073,9 @@ const struct datatype arpop_type = {
+ };
+ 
+ #define ARPHDR_TYPE(__name, __type, __member) \
+-	HDR_TYPE(__name, __type, struct arp_hdr, __member)
++	HDR_TYPE(__name, __type, struct nft_arp_hdr, __member)
+ #define ARPHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct arp_hdr, __member)
++	HDR_FIELD(__name, struct nft_arp_hdr, __member)
+ 
+ const struct proto_desc proto_arp = {
+ 	.name		= "arp",
+@@ -1109,14 +1109,14 @@ const struct proto_desc proto_arp = {
+ #define VLANHDR_BITFIELD(__name, __offset, __len) \
+ 	HDR_BITFIELD(__name, &integer_type, __offset, __len)
+ #define VLANHDR_TYPE(__name, __type, __member) \
+-	HDR_TYPE(__name, __type, struct vlan_hdr, __member)
++	HDR_TYPE(__name, __type, struct nft_vlan_hdr, __member)
+ 
+ const struct proto_desc proto_vlan = {
+ 	.name		= "vlan",
+ 	.id		= PROTO_DESC_VLAN,
+ 	.base		= PROTO_BASE_LL_HDR,
+ 	.protocol_key	= VLANHDR_TYPE,
+-	.length		= sizeof(struct vlan_hdr) * BITS_PER_BYTE,
++	.length		= sizeof(struct nft_vlan_hdr) * BITS_PER_BYTE,
+ 	.protocols	= {
+ 		PROTO_LINK(__constant_htons(ETH_P_IP),		&proto_ip),
+ 		PROTO_LINK(__constant_htons(ETH_P_ARP),		&proto_arp),
