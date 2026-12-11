@@ -124,7 +124,9 @@ jobs:
           set -euo pipefail
           export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$PREFIX/include"
-          export LDFLAGS="-static -L$PREFIX/lib"
+          # libtool consumes bare -static as its own mode switch; explicitly
+          # forward the linker flag as well so the nft executable is static.
+          export LDFLAGS="-static -Wl,-static -L$PREFIX/lib"
           git clone --depth 1 --branch "v$NFTABLES_VERSION" \
             https://git.netfilter.org/nftables nftables-src
           test "$(git -C nftables-src rev-parse HEAD)" = "$NFTABLES_COMMIT"
