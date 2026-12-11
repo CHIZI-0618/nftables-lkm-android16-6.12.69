@@ -1,0 +1,60 @@
+name: Build nftables android16-6.12
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build.yml'
+      - '.gitignore'
+      - 'README.md'
+      - 'load.sh'
+      - 'patches/**'
+      - 'scripts/**'
+      - 'shim/**'
+      - 'magisk/**'
+
+permissions:
+  contents: read
+
+env:
+  DDK_TARGET: android16-6.12
+  DDK_VERSION: 20260313
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/ylarod/ddk-min:android16-6.12-20260313
+      options: --privileged
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build, verify and package
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f boot.img ]; then
+            python3 scripts/extract_boot.py boot.img
+          else
+            echo 'boot.img not present; using upstream DDK-only mode'
+          fi
+          JOBS="${JOBS:-8}" DDK_TARGET="$DDK_TARGET" \
+            python3 scripts/build.py
+          DDK_TARGET="$DDK_TARGET" python3 scripts/verify.py
+          python3 scripts/package.py
+
+      - name: Upload build outputs
+        uses: actions/upload-artifact@v4
+        with:
+          name: nftables-android16-6.12-${{ github.run_number }}
+          path: |
+            output/
+            reports/
+            inputs/target.config
+            inputs/Module.symvers
+            inputs/boot-image/summary.json
+            magisk/*.zip
+          if-no-files-found: error
+          retention-days: 14
