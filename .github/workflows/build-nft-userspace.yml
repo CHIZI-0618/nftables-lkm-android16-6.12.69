@@ -127,6 +127,8 @@ jobs:
           git clone --depth 1 --branch "v$NFTABLES_VERSION" \
             https://git.netfilter.org/nftables nftables-src
           test "$(git -C nftables-src rev-parse HEAD)" = "$NFTABLES_COMMIT"
+          git -C nftables-src apply \
+            "$GITHUB_WORKSPACE/patches/nftables-android/0001-avoid-libc-ipv6-header-structs.patch"
           (
             cd nftables-src
             sh autogen.sh

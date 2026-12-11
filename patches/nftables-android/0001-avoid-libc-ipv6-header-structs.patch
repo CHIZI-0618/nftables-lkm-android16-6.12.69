@@ -1,0 +1,72 @@
+diff --git a/include/headers.h b/include/headers.h
+index 13324c7..2c95ccf 100644
+--- a/include/headers.h
++++ b/include/headers.h
+@@ -92,7 +92,7 @@ struct arp_hdr {
+ 	uint32_t	tpa;
+ } __attribute__((__packed__));
+ 
+-struct ipv6hdr {
++struct nft_ipv6hdr {
+ 	uint8_t		version:4,
+ 			priority:4;
+ 	uint8_t		flow_lbl[3];
+@@ -105,6 +105,17 @@ struct ipv6hdr {
+ 	struct in6_addr	daddr;
+ };
+ 
++/* RFC 2460 Type 0 routing header, independent of libc headers. */
++struct nft_ip6_rthdr0 {
++	uint8_t		ip6r0_nxt;
++	uint8_t		ip6r0_len;
++	uint8_t		ip6r0_type;
++	uint8_t		ip6r0_segleft;
++	uint8_t		ip6r0_reserved;
++	uint8_t		ip6r0_slmap[3];
++	struct in6_addr	ip6r0_addr[0];
++};
++
+ struct vlan_hdr {
+ 	uint16_t	vlan_id:12,
+ 			vlan_cfi:1,
+diff --git a/src/exthdr.c b/src/exthdr.c
+index c7d876a..233c38e 100644
+--- a/src/exthdr.c
++++ b/src/exthdr.c
+@@ -471,7 +471,7 @@ const struct exthdr_desc exthdr_rt2 = {
+ };
+ 
+ #define RT0_FIELD(__name, __member, __dtype) \
+-	HDR_TEMPLATE(__name, __dtype, struct ip6_rthdr0, __member)
++	HDR_TEMPLATE(__name, __dtype, struct nft_ip6_rthdr0, __member)
+ 
+ const struct exthdr_desc exthdr_rt0 = {
+ 	.name           = "rt0",
+diff --git a/src/proto.c b/src/proto.c
+index 05ddb07..c5ab705 100644
+--- a/src/proto.c
++++ b/src/proto.c
+@@ -945,11 +945,11 @@ const struct proto_desc proto_icmp6 = {
+  */
+ 
+ #define IP6HDR_FIELD(__name,  __member) \
+-	HDR_FIELD(__name, struct ipv6hdr, __member)
++	HDR_FIELD(__name, struct nft_ipv6hdr, __member)
+ #define IP6HDR_ADDR(__name, __member) \
+-	HDR_TYPE(__name, &ip6addr_type, struct ipv6hdr, __member)
++	HDR_TYPE(__name, &ip6addr_type, struct nft_ipv6hdr, __member)
+ #define IP6HDR_PROTOCOL(__name, __member) \
+-	HDR_TYPE(__name, &inet_service_type, struct ipv6hdr, __member)
++	HDR_TYPE(__name, &inet_service_type, struct nft_ipv6hdr, __member)
+ 
+ const struct proto_desc proto_ip6 = {
+ 	.name		= "ip6",
+@@ -977,7 +977,7 @@ const struct proto_desc proto_ip6 = {
+ 		[IP6HDR_ECN]		= HDR_BITFIELD("ecn", &ecn_type, 10, 2),
+ 		[IP6HDR_FLOWLABEL]	= HDR_BITFIELD("flowlabel", &integer_type, 12, 20),
+ 		[IP6HDR_LENGTH]		= IP6HDR_FIELD("length",	payload_len),
+-		[IP6HDR_NEXTHDR]	= INET_PROTOCOL("nexthdr", struct ipv6hdr, nexthdr),
++		[IP6HDR_NEXTHDR]	= INET_PROTOCOL("nexthdr", struct nft_ipv6hdr, nexthdr),
+ 		[IP6HDR_HOPLIMIT]	= IP6HDR_FIELD("hoplimit",	hop_limit),
+ 		[IP6HDR_SADDR]		= IP6HDR_ADDR("saddr",		saddr),
+ 		[IP6HDR_DADDR]		= IP6HDR_ADDR("daddr",		daddr),
