@@ -16,6 +16,7 @@ on:
 permissions:
   contents: read
 
+# The commands below intentionally mirror the upstream README exactly.
 env:
   DDK_TARGET: android16-6.12
   DDK_VERSION: 20260313
