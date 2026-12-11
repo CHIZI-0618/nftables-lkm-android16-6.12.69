@@ -57,7 +57,7 @@ jobs:
             else
               echo 'boot.img not present; using upstream DDK-only mode'
             fi
-            JOBS="${JOBS:-8}" DDK_TARGET="$DDK_TARGET" \
+            JOBS="${JOBS:-8}" LOCALVERSION= DDK_TARGET="$DDK_TARGET" \
               python3 scripts/build.py
             DDK_TARGET="$DDK_TARGET" python3 scripts/verify.py
             if [ -f boot.img ]; then
