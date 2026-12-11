@@ -122,7 +122,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          set -x
           export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$PREFIX/include"
           export LDFLAGS="-static -L$PREFIX/lib"
@@ -141,14 +140,14 @@ jobs:
             make -j"$(nproc)"
           )
 
-          nft_binary=nftables-src/src/.libs/nft
-          ls -l nftables-src/src/.libs
+          nft_binary=nftables-src/src/nft
+          if ! readelf -h "$nft_binary" >/dev/null 2>&1; then
+            nft_binary=nftables-src/src/.libs/nft
+          fi
           test -x "$nft_binary"
           file "$nft_binary"
           "$STRIP" --strip-unneeded "$nft_binary"
-          echo 'NDK strip completed'
           readelf -h "$nft_binary" | grep -q 'Machine:.*AArch64'
-          echo 'AArch64 ELF check passed'
           if readelf -l "$nft_binary" | grep -q 'INTERP'; then
             echo 'Expected a static Android executable, but ELF contains an interpreter.' >&2
             exit 1
