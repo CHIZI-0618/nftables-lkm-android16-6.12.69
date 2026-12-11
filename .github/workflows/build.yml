@@ -43,6 +43,9 @@ jobs:
           # container emit that same release for module vermagic.
           sed -i 's/^CONFIG_LOCALVERSION_AUTO=y$/CONFIG_LOCALVERSION_AUTO=n/' \
             "/opt/ddk/kdir/${DDK_TARGET}/include/config/auto.conf"
+          # The DDK kdir also carries a generated localversion file; remove
+          # only that container-local generated marker.
+          rm -f "/opt/ddk/kdir/${DDK_TARGET}/include/config/localversion"
 
       - name: Build, verify and package
         shell: bash
