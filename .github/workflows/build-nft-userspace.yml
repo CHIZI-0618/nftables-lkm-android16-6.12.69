@@ -132,7 +132,7 @@ jobs:
             sh autogen.sh
             CC="$CC" AR="$AR" RANLIB="$RANLIB" NM="$NM" \
               ./configure --host="$TARGET" --prefix=/data/local/tmp \
-                --disable-shared --enable-static --without-cli \
+                --disable-man-doc --disable-shared --enable-static --without-cli \
                 --with-json --with-mini-gmp
             make -j"$(nproc)"
           )
