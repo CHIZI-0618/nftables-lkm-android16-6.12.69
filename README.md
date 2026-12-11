@@ -59,6 +59,10 @@ The repository tracks the device `boot.img` as the input needed for the real-tar
 
 If the image or extraction fails, the workflow still uploads the diagnostics produced so far. The boot image is used only as a build input and is not copied into the published artifacts; extracted kernel payloads are also excluded from diagnostics.
 
+## Linux ARM64 `nft` Userspace Binary
+
+The same workflow has an independent native `ubuntu-24.04-arm` job that builds upstream nftables v1.1.7 for **Linux ARM64 with glibc**, dynamically linked. It builds the required libnftnl v1.3.2 from its upstream tag and uses the runner's libmnl package. The uploaded `nft-userspace-linux-arm64-*` artifact contains `nftables-1.1.7-linux-arm64.tar.gz`, including `nft`, its build metadata, and the runtime dependency report. This is a standard Linux binary, not an Android/Bionic or Termux binary; runtime shared libraries must be available on the target Linux system.
+
 ## Runtime Requirements
 
 - Target kernel must match the extracted `boot.img` ABI (`6.12.69-android16-6-g5fd39602326e-ab16372235-4k`, 4K pages, `CONFIG_KPROBES=y`, `CONFIG_MODULE_SIG_FORCE=n`, `module_layout` CRC `0x797f2b3e`).
