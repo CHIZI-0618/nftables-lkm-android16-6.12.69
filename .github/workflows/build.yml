@@ -45,7 +45,11 @@ jobs:
             JOBS="${JOBS:-8}" DDK_TARGET="$DDK_TARGET" \
               python3 scripts/build.py
             DDK_TARGET="$DDK_TARGET" python3 scripts/verify.py
-            python3 scripts/package.py
+            if [ -f boot.img ]; then
+              python3 scripts/package.py
+            else
+              echo 'boot.img not present; skipping upstream package.py (DDK-only has 21 modules)'
+            fi
           } 2>&1 | tee build.log
 
       - name: Upload build diagnostics
