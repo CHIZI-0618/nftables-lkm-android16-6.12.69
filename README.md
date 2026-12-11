@@ -61,7 +61,7 @@ If the image or extraction fails, the workflow still uploads the diagnostics pro
 
 ## Linux ARM64 `nft` Userspace Binary
 
-The same workflow has an independent native `ubuntu-24.04-arm` job that builds upstream nftables v1.1.7 for **Linux ARM64 with glibc**, dynamically linked. It builds the required libnftnl v1.3.2 from its upstream tag and uses the runner's libmnl package. The uploaded `nft-userspace-linux-arm64-*` artifact contains `nftables-1.1.7-linux-arm64.tar.gz`, including `nft`, its build metadata, and the runtime dependency report. This is a standard Linux binary, not an Android/Bionic or Termux binary; runtime shared libraries must be available on the target Linux system.
+The same workflow has an independent native `ubuntu-24.04-arm` job that builds upstream nftables v1.1.7 for **Linux ARM64 with glibc**, dynamically linked. It builds the required libnftnl v1.3.2 from its upstream tag and verifies that this exact library is used at link time. The uploaded `nft-userspace-linux-arm64-*` artifact contains `nftables-1.1.7-linux-arm64.tar.gz`, including `nft`, its `libnftables` and `libnftnl` shared libraries, build metadata, license files, and runtime dependency report. This is a standard Linux binary, not an Android/Bionic or Termux binary; glibc and the remaining system runtime libraries must be available on the target Linux system.
 
 ## Runtime Requirements
 
