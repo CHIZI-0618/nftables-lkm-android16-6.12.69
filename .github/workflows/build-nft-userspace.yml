@@ -1,0 +1,147 @@
+name: Build nft userspace Linux ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-nft-userspace.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build nft userspace (Linux ARM64)
+    runs-on: ubuntu-24.04-arm
+
+    env:
+      NFTABLES_VERSION: 1.1.7
+      NFTABLES_COMMIT: 8c2f60661c9e8e85869f82db25961b45a8d07554
+      LIBNFTNL_VERSION: 1.3.2
+      LIBNFTNL_COMMIT: 3d7184970506df2c09868dc6ef3c21aba383db63
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install native ARM64 build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            autoconf automake bison build-essential file flex git libedit-dev \
+            libgmp-dev libjansson-dev libmnl-dev libtool patchelf pkg-config
+          test "$(uname -m)" = aarch64
+
+      - name: Build libnftnl dependency
+        run: |
+          set -euo pipefail
+          libnftnl_prefix="$RUNNER_TEMP/libnftnl-${LIBNFTNL_VERSION}"
+          git clone --depth 1 --branch "libnftnl-${LIBNFTNL_VERSION}" \
+            https://git.netfilter.org/libnftnl libnftnl-src
+          test "$(git -C libnftnl-src rev-parse HEAD)" = "$LIBNFTNL_COMMIT"
+          (
+            cd libnftnl-src
+            sh autogen.sh
+            ./configure --prefix="$libnftnl_prefix" \
+              --libdir="$libnftnl_prefix/lib" --disable-static
+            make -j"$(nproc)"
+            make install
+          )
+          export PKG_CONFIG_PATH="$libnftnl_prefix/lib/pkgconfig"
+          test "$(pkg-config --modversion libnftnl)" = "$LIBNFTNL_VERSION"
+          test "$(pkg-config --variable=prefix libnftnl)" = "$libnftnl_prefix"
+          readelf --version-info "$libnftnl_prefix/lib/libnftnl.so" | grep -q 'LIBNFTNL_19'
+          printf 'libmnl=%s\nlibnftnl=%s\nlibnftnl_pc=%s\nlibnftnl_libdir=%s\n' \
+            "$(pkg-config --modversion libmnl)" \
+            "$(pkg-config --modversion libnftnl)" \
+            "$(pkg-config --variable=pcfiledir libnftnl)" \
+            "$(pkg-config --variable=libdir libnftnl)"
+
+      - name: Build nftables userspace
+        run: |
+          set -euo pipefail
+          {
+            libnftnl_prefix="$RUNNER_TEMP/libnftnl-${LIBNFTNL_VERSION}"
+            export PKG_CONFIG_PATH="$libnftnl_prefix/lib/pkgconfig"
+            export CPPFLAGS="-I$libnftnl_prefix/include ${CPPFLAGS:-}"
+            export LDFLAGS="-L$libnftnl_prefix/lib -Wl,-rpath,$libnftnl_prefix/lib ${LDFLAGS:-}"
+            export LD_LIBRARY_PATH="$libnftnl_prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            git clone --depth 1 --branch "v${NFTABLES_VERSION}" \
+              https://git.netfilter.org/nftables nftables-src
+            test "$(git -C nftables-src rev-parse HEAD)" = "$NFTABLES_COMMIT"
+            (
+              cd nftables-src
+              sh autogen.sh
+              ./configure --prefix=/usr/local --disable-man-doc \
+                --with-cli=editline --with-json
+              make -j"$(nproc)"
+            )
+
+            test "$(uname -m)" = aarch64
+            nft_binary=nftables-src/src/.libs/nft
+            test -x "$nft_binary"
+            "$nft_binary" --version
+            readelf -h "$nft_binary" | grep -q 'Machine:.*AArch64'
+            readelf -l "$nft_binary" | grep -q 'ld-linux-aarch64.so.1'
+            readelf --version-info "$libnftnl_prefix/lib/libnftnl.so" | grep -q 'LIBNFTNL_19'
+            if ! ldd "$nft_binary" | grep -F "$libnftnl_prefix/lib/libnftnl.so"; then
+              echo 'nft did not link against the freshly built libnftnl' >&2
+              exit 1
+            fi
+            if ldd "$nft_binary" | tee nft-runtime-deps.txt | grep -q 'not found'; then
+              echo 'Unresolved dynamic dependencies in nft binary' >&2
+              exit 1
+            fi
+
+            mkdir -p dist/lib
+            install -m 0755 "$nft_binary" dist/nft
+            cp -a nftables-src/src/.libs/libnftables.so* dist/lib/
+            cp -a "$libnftnl_prefix"/lib/libnftnl.so* dist/lib/
+            patchelf --set-rpath '$ORIGIN/lib' dist/nft
+            for lib in dist/lib/*.so.*; do
+              if [ -f "$lib" ] && [ ! -L "$lib" ]; then
+                patchelf --set-rpath '$ORIGIN' "$lib"
+              fi
+            done
+            unset LD_LIBRARY_PATH
+            if ldd dist/nft | tee nft-runtime-deps.txt | grep -q 'not found'; then
+              echo 'Unresolved dynamic dependencies in packaged nft binary' >&2
+              exit 1
+            fi
+            dist/nft --version
+            {
+              printf 'target=Linux ARM64 (aarch64, glibc)\n'
+              printf 'nftables_version=%s\n' "$NFTABLES_VERSION"
+              printf 'nftables_commit=%s\n' "$NFTABLES_COMMIT"
+              printf 'libnftnl_version=%s\n' "$LIBNFTNL_VERSION"
+              printf 'libnftnl_commit=%s\n' "$LIBNFTNL_COMMIT"
+              printf 'libmnl_version=%s\n' "$(pkg-config --modversion libmnl)"
+              printf '\n'
+              file dist/nft
+              readelf -d dist/nft | grep NEEDED
+              sha256sum dist/nft
+            } > dist/BUILD-INFO.txt
+            cp nftables-src/COPYING dist/COPYING.nftables
+            cp libnftnl-src/COPYING dist/COPYING.libnftnl
+            cp nft-runtime-deps.txt dist/RUNTIME-DEPENDENCIES.txt
+            tar -czf nftables-${NFTABLES_VERSION}-linux-arm64.tar.gz -C dist .
+          } 2>&1 | tee nft-userspace-build.log
+
+      - name: Upload userspace build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nft-userspace-linux-arm64-build-log-${{ github.run_number }}
+          path: |
+            nft-userspace-build.log
+            nft-runtime-deps.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload Linux ARM64 nft artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nft-userspace-linux-arm64-${{ github.run_number }}
+          path: nftables-${{ env.NFTABLES_VERSION }}-linux-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
