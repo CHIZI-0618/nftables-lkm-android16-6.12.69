@@ -2,14 +2,6 @@ name: Build nftables android16-6.12
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'boot.img'
-      - 'load.sh'
-      - 'patches/**'
-      - 'scripts/**'
-      - 'shim/**'
-      - 'magisk/**'
 
 permissions:
   contents: read
