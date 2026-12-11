@@ -1,5 +1,5 @@
 diff --git a/include/headers.h b/include/headers.h
-index 13324c7..e9a8838 100644
+index 13324c7..c2dd198 100644
 --- a/include/headers.h
 +++ b/include/headers.h
 @@ -7,18 +7,18 @@
@@ -81,7 +81,7 @@ index 13324c7..e9a8838 100644
  	uint8_t		version:4,
  			priority:4;
  	uint8_t		flow_lbl[3];
-@@ -105,7 +105,18 @@ struct ipv6hdr {
+@@ -105,18 +105,41 @@ struct ipv6hdr {
  	struct in6_addr	daddr;
  };
  
@@ -101,7 +101,22 @@ index 13324c7..e9a8838 100644
  	uint16_t	vlan_id:12,
  			vlan_cfi:1,
  			vlan_pcp:3;
-@@ -116,7 +127,7 @@ struct vlan_hdr {
+ 	uint16_t	vlan_type;
+ };
+ 
++struct nft_igmp_hdr {
++	uint8_t		igmp_type;
++	uint8_t		igmp_code;
++	uint16_t	igmp_cksum;
++	struct in_addr	igmp_group;
++};
++
++#define NFT_IGMP_MEMBERSHIP_QUERY		0x11
++#define NFT_IGMP_V1_MEMBERSHIP_REPORT		0x12
++#define NFT_IGMP_V2_MEMBERSHIP_REPORT		0x16
++#define NFT_IGMP_V2_LEAVE_GROUP			0x17
++
+ #ifndef IPPROTO_MH
  # define IPPROTO_MH 135
  #endif
  
@@ -110,7 +125,7 @@ index 13324c7..e9a8838 100644
  	uint8_t		ip6mh_proto;
  	uint8_t		ip6mh_hdrlen;
  	uint8_t		ip6mh_type;
-@@ -127,7 +138,7 @@ struct ip6_mh {
+@@ -127,7 +150,7 @@ struct ip6_mh {
  };
  
  /* Type 4 Routing header - well known as srh */
@@ -179,7 +194,7 @@ index db9ee38..37952e2 100644
  static int exit_cookie(struct cookie *cookie)
  {
 diff --git a/src/proto.c b/src/proto.c
-index 05ddb07..da7755c 100644
+index 05ddb07..b097bbe 100644
 --- a/src/proto.c
 +++ b/src/proto.c
 @@ -322,7 +322,7 @@ const struct proto_desc *proto_ctx_find_conflict(struct proto_ctx *ctx,
@@ -229,7 +244,44 @@ index 05ddb07..da7755c 100644
  		[COMPHDR_CPI]		= COMPHDR_FIELD("cpi", cpi),
  	},
  };
-@@ -568,14 +568,14 @@ const struct proto_desc proto_udplite = {
+@@ -476,8 +476,6 @@ const struct proto_desc proto_icmp = {
+  * IGMP
+  */
+ 
+-#include <netinet/igmp.h>
+-
+ #ifndef IGMP_V3_MEMBERSHIP_REPORT
+ #define IGMP_V3_MEMBERSHIP_REPORT	0x22
+ #endif
+@@ -485,11 +483,11 @@ const struct proto_desc proto_icmp = {
+ static const struct symbol_table igmp_type_tbl = {
+ 	.base		= BASE_DECIMAL,
+ 	.symbols	= {
+-		SYMBOL("membership-query",		IGMP_MEMBERSHIP_QUERY),
+-		SYMBOL("membership-report-v1",		IGMP_V1_MEMBERSHIP_REPORT),
+-		SYMBOL("membership-report-v2",		IGMP_V2_MEMBERSHIP_REPORT),
++		SYMBOL("membership-query",		NFT_IGMP_MEMBERSHIP_QUERY),
++		SYMBOL("membership-report-v1",		NFT_IGMP_V1_MEMBERSHIP_REPORT),
++		SYMBOL("membership-report-v2",		NFT_IGMP_V2_MEMBERSHIP_REPORT),
+ 		SYMBOL("membership-report-v3",		IGMP_V3_MEMBERSHIP_REPORT),
+-		SYMBOL("leave-group",			IGMP_V2_LEAVE_GROUP),
++		SYMBOL("leave-group",			NFT_IGMP_V2_LEAVE_GROUP),
+ 		SYMBOL_LIST_END
+ 	},
+ };
+@@ -505,9 +503,9 @@ const struct datatype igmp_type_type = {
+ };
+ 
+ #define IGMPHDR_FIELD(__name, __member) \
+-	HDR_FIELD(__name, struct igmp, __member)
++	HDR_FIELD(__name, struct nft_igmp_hdr, __member)
+ #define IGMPHDR_TYPE(__name, __type, __member) \
+-	HDR_TYPE(__name, __type, struct igmp, __member)
++	HDR_TYPE(__name, __type, struct nft_igmp_hdr, __member)
+ 
+ const struct proto_desc proto_igmp = {
+ 	.name		= "igmp",
+@@ -568,14 +566,14 @@ const struct proto_desc proto_udplite = {
  static const struct symbol_table tcp_flag_tbl = {
  	.base		= BASE_HEXADECIMAL,
  	.symbols	= {
@@ -252,7 +304,7 @@ index 05ddb07..da7755c 100644
  		SYMBOL_LIST_END
  	},
  };
-@@ -655,15 +655,15 @@ const struct datatype dccp_pkttype_type = {
+@@ -655,15 +653,15 @@ const struct datatype dccp_pkttype_type = {
  
  
  #define DCCPHDR_FIELD(__name, __member) \
@@ -271,7 +323,7 @@ index 05ddb07..da7755c 100644
  		[DCCPHDR_TYPE]		= HDR_BITFIELD("type", &dccp_pkttype_type,
  						       (8 * BITS_PER_BYTE) + 3, 4),
  	},
-@@ -674,7 +674,7 @@ const struct proto_desc proto_dccp = {
+@@ -674,7 +672,7 @@ const struct proto_desc proto_dccp = {
   */
  
  #define SCTPHDR_FIELD(__name, __member) \
@@ -280,7 +332,7 @@ index 05ddb07..da7755c 100644
  
  const struct proto_desc proto_sctp = {
  	.name		= "sctp",
-@@ -683,8 +683,8 @@ const struct proto_desc proto_sctp = {
+@@ -683,8 +681,8 @@ const struct proto_desc proto_sctp = {
  	.checksum_key	= SCTPHDR_CHECKSUM,
  	.checksum_type  = NFT_PAYLOAD_CSUM_SCTP,
  	.templates	= {
@@ -291,7 +343,7 @@ index 05ddb07..da7755c 100644
  		[SCTPHDR_VTAG]		= SCTPHDR_FIELD("vtag", vtag),
  		[SCTPHDR_CHECKSUM]	= SCTPHDR_FIELD("checksum", checksum),
  	},
-@@ -945,11 +945,11 @@ const struct proto_desc proto_icmp6 = {
+@@ -945,11 +943,11 @@ const struct proto_desc proto_icmp6 = {
   */
  
  #define IP6HDR_FIELD(__name,  __member) \
@@ -306,7 +358,7 @@ index 05ddb07..da7755c 100644
  
  const struct proto_desc proto_ip6 = {
  	.name		= "ip6",
-@@ -977,7 +977,7 @@ const struct proto_desc proto_ip6 = {
+@@ -977,7 +975,7 @@ const struct proto_desc proto_ip6 = {
  		[IP6HDR_ECN]		= HDR_BITFIELD("ecn", &ecn_type, 10, 2),
  		[IP6HDR_FLOWLABEL]	= HDR_BITFIELD("flowlabel", &integer_type, 12, 20),
  		[IP6HDR_LENGTH]		= IP6HDR_FIELD("length",	payload_len),
@@ -315,7 +367,7 @@ index 05ddb07..da7755c 100644
  		[IP6HDR_HOPLIMIT]	= IP6HDR_FIELD("hoplimit",	hop_limit),
  		[IP6HDR_SADDR]		= IP6HDR_ADDR("saddr",		saddr),
  		[IP6HDR_DADDR]		= IP6HDR_ADDR("daddr",		daddr),
-@@ -1073,9 +1073,9 @@ const struct datatype arpop_type = {
+@@ -1073,9 +1071,9 @@ const struct datatype arpop_type = {
  };
  
  #define ARPHDR_TYPE(__name, __type, __member) \
@@ -327,7 +379,7 @@ index 05ddb07..da7755c 100644
  
  const struct proto_desc proto_arp = {
  	.name		= "arp",
-@@ -1109,14 +1109,14 @@ const struct proto_desc proto_arp = {
+@@ -1109,14 +1107,14 @@ const struct proto_desc proto_arp = {
  #define VLANHDR_BITFIELD(__name, __offset, __len) \
  	HDR_BITFIELD(__name, &integer_type, __offset, __len)
  #define VLANHDR_TYPE(__name, __type, __member) \
