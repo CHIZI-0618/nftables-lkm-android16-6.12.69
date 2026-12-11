@@ -396,3 +396,57 @@ index 05ddb07..b097bbe 100644
  	.protocols	= {
  		PROTO_LINK(__constant_htons(ETH_P_IP),		&proto_ip),
  		PROTO_LINK(__constant_htons(ETH_P_ARP),		&proto_arp),
+diff --git a/src/scanner.l b/src/scanner.l
+index 61fcc4f..975004a 100644
+--- a/src/scanner.l
++++ b/src/scanner.l
+@@ -13,9 +13,12 @@
+ #include <nft.h>
+ 
+ #include <limits.h>
++#ifndef __ANDROID__
+ #include <glob.h>
++#endif
+ #include <netinet/in.h>
+ #include <arpa/inet.h>
++#include <string.h>
+ #include <linux/types.h>
+ #include <linux/netfilter.h>
+ #include <sys/stat.h>
+@@ -1142,6 +1145,28 @@ err:
+ static int include_glob(struct nft_ctx *nft, void *scanner, const char *pattern,
+ 			const struct location *loc)
+ {
++#ifdef __ANDROID__
++	struct parser_state *state = yyget_extra(scanner);
++	struct input_descriptor *indesc = state->indesc;
++	struct error_record *erec;
++	struct stat st;
++
++	/* Bionic has no glob(3). Preserve exact includes and report wildcard
++	 * includes as unsupported instead of failing to compile or misbehaving. */
++	if (strpbrk(pattern, "*?[") != NULL) {
++		erec = error(loc, "Wildcard includes are unavailable on Android: %s",
++			     pattern);
++		erec_queue(erec, state->msgs);
++		return -1;
++	}
++
++	if (stat(pattern, &st) < 0)
++		return 1;
++	if (S_ISDIR(st.st_mode))
++		return 0;
++
++	return include_file(nft, scanner, pattern, loc, indesc, NFT_INCLUDE);
++#else
+ 	struct parser_state *state = yyget_extra(scanner);
+ 	struct input_descriptor *indesc = state->indesc;
+ 	struct error_record *erec = NULL;
+@@ -1236,6 +1261,7 @@ err:
+ 		erec_queue(erec, state->msgs);
+ 	globfree(&glob_data);
+ 	return -1;
++#endif
+ }
+ 
+ int scanner_read_file(struct nft_ctx *nft, const char *filename,
