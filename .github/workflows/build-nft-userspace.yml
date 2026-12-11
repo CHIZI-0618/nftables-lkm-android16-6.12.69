@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/build-nft-userspace.yml'
+      - 'patches/nftables-android/**'
 
 permissions:
   contents: read
