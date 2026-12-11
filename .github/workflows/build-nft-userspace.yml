@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android ARM64 nft (NDK, static)
+    name: Build Android ARM64 nft (NDK, static third-party dependencies)
     runs-on: ubuntu-latest
 
     env:
@@ -124,9 +124,7 @@ jobs:
           set -euo pipefail
           export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
           export CPPFLAGS="-I$PREFIX/include"
-          # libtool consumes bare -static as its own mode switch; explicitly
-          # forward the linker flag as well so the nft executable is static.
-          export LDFLAGS="-static -Wl,-static -L$PREFIX/lib"
+          export LDFLAGS="-L$PREFIX/lib"
           git clone --depth 1 --branch "v$NFTABLES_VERSION" \
             https://git.netfilter.org/nftables nftables-src
           test "$(git -C nftables-src rev-parse HEAD)" = "$NFTABLES_COMMIT"
@@ -147,25 +145,30 @@ jobs:
             nft_binary=nftables-src/src/.libs/nft
           fi
           test -x "$nft_binary"
+          test -s nftables-src/src/.libs/libnftables.a
+          test -s "$PREFIX/lib/libnftnl.a"
+          test -s "$PREFIX/lib/libmnl.a"
+          test -s "$PREFIX/lib/libjansson.a"
           file "$nft_binary"
           "$STRIP" --strip-unneeded "$nft_binary"
           readelf -h "$nft_binary" | grep -q 'Machine:.*AArch64'
-          if readelf -l "$nft_binary" | grep -q 'INTERP'; then
-            echo 'Expected a static Android executable, but ELF contains an interpreter.' >&2
+          interpreter="$(readelf -l "$nft_binary" | sed -n 's/.*Requesting program interpreter: \(.*\)]/\1/p')"
+          if [ "$interpreter" != /system/bin/linker64 ]; then
+            echo "Unexpected Android ELF interpreter: $interpreter" >&2
             exit 1
           fi
-          echo 'Static interpreter check passed'
-          if readelf -d "$nft_binary" 2>&1 | grep -q '(NEEDED)'; then
-            echo 'Expected static linkage, but ELF still has dynamic dependencies.' >&2
+          dynamic_dependencies="$(readelf -d "$nft_binary" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')"
+          printf 'Android system shared dependencies:\n%s\n' "$dynamic_dependencies"
+          if printf '%s\n' "$dynamic_dependencies" | grep -Eq 'lib(nftables|nftnl|mnl|jansson|gmp)\.so'; then
+            echo 'A non-system dependency was not linked statically.' >&2
             exit 1
           fi
-          echo 'Static dependency check passed'
 
           mkdir -p dist
           install -m 0755 "$nft_binary" dist/nft
           {
             printf 'target=Android ARM64 (Bionic, NDK API %s)\n' "$ANDROID_API"
-            printf 'linkage=static (no ELF interpreter or DT_NEEDED entries)\n'
+            printf 'linkage=static project dependencies; dynamic Android system libraries\n'
             printf 'ndk_version=%s\n' "$NDK_VERSION"
             printf 'nftables_version=%s\n' "$NFTABLES_VERSION"
             printf 'nftables_commit=%s\n' "$NFTABLES_COMMIT"
@@ -186,8 +189,8 @@ jobs:
           cp libnftnl-src/COPYING dist/COPYING.libnftnl
           cp libmnl-src/COPYING dist/COPYING.libmnl
           cp jansson-src/LICENSE dist/COPYING.jansson
-          tar -czf "nftables-$NFTABLES_VERSION-android-arm64-static.tar.gz" -C dist .
-          tar -tzf "nftables-$NFTABLES_VERSION-android-arm64-static.tar.gz"
+          tar -czf "nftables-$NFTABLES_VERSION-android-arm64.tar.gz" -C dist .
+          tar -tzf "nftables-$NFTABLES_VERSION-android-arm64.tar.gz"
 
       - name: Upload build log on failure
         if: failure()
@@ -205,7 +208,7 @@ jobs:
       - name: Upload Android ARM64 nft artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nft-userspace-android-arm64-static-${{ github.run_number }}
-          path: nftables-${{ env.NFTABLES_VERSION }}-android-arm64-static.tar.gz
+          name: nft-userspace-android-arm64-${{ github.run_number }}
+          path: nftables-${{ env.NFTABLES_VERSION }}-android-arm64.tar.gz
           if-no-files-found: error
           retention-days: 14
