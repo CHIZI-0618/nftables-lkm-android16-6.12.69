@@ -2,8 +2,8 @@
 """Package Magisk / KernelSU / APatch module ZIPs for nftables-android16-6.12.
 
 Produces two ZIPs (no deprecated META-INF/update-binary, no /system mount):
-  1. nftables-android16-6.12-magisk-v1.0.zip          (boot-load via post-fs-data.sh from $MODDIR/modules/)
-  2. nftables-android16-6.12-magisk-v1.0-hotload.zip  (SKIPUNZIP=1: extracts to /data/local/tmp/nftables-android16-6.12/modules/ & hot-loads in-place + post-fs-data.sh)
+  1. nftables-android16-6.12-magisk-v1.1.zip          (boot-load via post-fs-data.sh from $MODDIR/modules/)
+  2. nftables-android16-6.12-magisk-v1.1-hotload.zip  (SKIPUNZIP=1: extracts to /data/local/tmp/nftables-android16-6.12/modules/ & hot-loads in-place + post-fs-data.sh)
 """
 import hashlib
 from pathlib import Path
@@ -16,7 +16,7 @@ OUTPUT = ROOT / 'output'
 MAGISK_DIR = ROOT / 'magisk'
 MOD_SRC = MAGISK_DIR / 'nftables-android16-6.12'
 
-VERSION = '1.0'
+VERSION = '1.1'
 STANDARD_ZIP = MAGISK_DIR / f'nftables-android16-6.12-magisk-v{VERSION}.zip'
 HOTLOAD_ZIP = MAGISK_DIR / f'nftables-android16-6.12-magisk-v{VERSION}-hotload.zip'
 
@@ -90,9 +90,9 @@ def main():
         f'id=nftables-android16-6.12\n'
         f'name=Android 16 6.12 nftables LKM (Hot-Load)\n'
         f'version={VERSION}-hotload\n'
-        f'versionCode=1\n'
+        f'versionCode=2\n'
         f'author=ohmylkm\n'
-        f'description=Extracts 22 adapted android16-6.12 (6.12.69-android16-6-4k) modules (nft_gki_shim + 21 nftables) to /data/local/tmp/nftables-android16-6.12/modules (no /system mount), hot-loads in-place in dependency order on flash, and persists at post-fs-data. Supports stock GKI CONFIG_TRIM_UNUSED_KSYMS=y with full KCFI.\n'
+        f'description=Extracts all 39 ABI-compatible android16-6.12 (6.12.69-android16-6-4k) modules (nft_gki_shim + 38 nftables) to /data/local/tmp/nftables-android16-6.12/modules (no /system mount), hot-loads in-place in dependency order on flash, and persists at post-fs-data. Supports stock GKI CONFIG_TRIM_UNUSED_KSYMS=y with full KCFI.\n'
     )
 
     deps_bytes = dep_path.read_bytes()

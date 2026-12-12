@@ -58,9 +58,9 @@ jobs:
             python3 scripts/extract_boot.py boot.img
             JOBS="${JOBS:-8}" LOCALVERSION= DDK_TARGET="$DDK_TARGET" \
               python3 scripts/build.py
-            python3 -c 'import json; s=json.load(open("reports/build-summary.json")); assert (s.get("mode"), s.get("module_count")) == ("real-target", 22), s; print("Confirmed real-target build: 22 modules")'
+            python3 -c 'import json; s=json.load(open("reports/build-summary.json")); assert (s.get("mode"), s.get("module_count")) == ("real-target", 39), s; print("Confirmed real-target build: 39 modules")'
             DDK_TARGET="$DDK_TARGET" python3 scripts/verify.py
-            python3 -c 'import json; s=json.load(open("reports/verification.json")); assert (s.get("mode"), s.get("objective_static"), s.get("module_count")) == ("real-target", "pass", 22), s; print("Confirmed real-target verification: 22 modules passed")'
+            python3 -c 'import json; s=json.load(open("reports/verification.json")); assert (s.get("mode"), s.get("objective_static"), s.get("module_count")) == ("real-target", "pass", 39), s; print("Confirmed real-target verification: 39 modules passed")'
             python3 scripts/package.py
           } 2>&1 | tee build.log
 
@@ -71,8 +71,8 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
 
-          standard_zip='magisk/nftables-android16-6.12-magisk-v1.0.zip'
-          hotload_zip='magisk/nftables-android16-6.12-magisk-v1.0-hotload.zip'
+          standard_zip='magisk/nftables-android16-6.12-magisk-v1.1.zip'
+          hotload_zip='magisk/nftables-android16-6.12-magisk-v1.1-hotload.zip'
 
           # Keep build products and verification evidence together, while
           # excluding the private boot image and extracted kernel payloads.
