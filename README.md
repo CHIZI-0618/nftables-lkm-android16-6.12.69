@@ -50,8 +50,10 @@ python3 scripts/package.py
 
 ## Magisk / KernelSU / APatch ZIPs (no `META-INF`, no `/system` overlay)
 
-- `magisk/nftables-android16-6.12-magisk-v1.1.zip`: stores 39 `.ko` under `$MODDIR/modules/` and loads in topological dependency order at `post-fs-data` on boot.
-- `magisk/nftables-android16-6.12-magisk-v1.1-hotload.zip`: `SKIPUNZIP=1`, extracts 39 `.ko` directly to `/data/local/tmp/nftables-android16-6.12/modules/`, hot-loads in-place in topological dependency order during `customize.sh` (`BOOTMODE=true`), and persists at `post-fs-data` on reboot.
+- `magisk/nftables-android16-6.12-magisk-v1.1.zip`: stores 39 `.ko` under `$MODDIR/modules/` and loads in dependency order from Magisk's `service.sh` at `late_start`.
+- `magisk/nftables-android16-6.12-magisk-v1.1-hotload.zip`: `SKIPUNZIP=1`, extracts 39 `.ko` directly to `/data/local/tmp/nftables-android16-6.12/modules/`, hot-loads in-place during `customize.sh` (`BOOTMODE=true`), and installs `service.sh` to repeat loading at `late_start` on reboot.
+
+Both boot-time and hot-load paths use the generated `modules/modules.order`, which is derived from the actual `.ko` dependency graph in `modules.dep`; no module list is duplicated in shell scripts.
 
 ## GitHub Actions Artifacts
 

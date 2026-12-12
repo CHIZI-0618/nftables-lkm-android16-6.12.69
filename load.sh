@@ -24,32 +24,38 @@ if [ "$(cat /proc/sys/kernel/modules_disabled 2>/dev/null || echo 0)" = "1" ]; t
   fail "module loading globally disabled (modules_disabled=1)"
 fi
 
-ORDER="nft_gki_shim nf_tables nfnetlink_osf nf_dup_netdev nf_flow_table nft_ct nft_nat nft_chain_nat nft_masq nft_limit nft_redir nft_log nft_fib nft_reject nft_compat nft_connlimit nft_numgen nft_queue nft_quota nft_tunnel nft_hash nft_osf nft_xfrm nft_tproxy nft_socket nft_dup_netdev nft_fwd_netdev nft_fib_ipv4 nft_reject_ipv4 nft_dup_ipv4 nft_fib_ipv6 nft_reject_ipv6 nft_dup_ipv6 nft_fib_inet nft_reject_inet nft_fib_netdev nft_reject_netdev nf_flow_table_inet nft_flow_offload"
-
 echo "live release : $LIVE_RELEASE"
 echo "modules.dep  :"
 cat "$HERE/modules.dep" 2>/dev/null || fail "modules.dep missing next to load.sh"
+ORDERFILE="$HERE/modules.order"
+[ -s "$ORDERFILE" ] || fail "modules.order missing next to load.sh"
 
-for m in $ORDER; do
+while IFS= read -r module_file || [ -n "$module_file" ]; do
+  [ -n "$module_file" ] || continue
+  m=${module_file##*/}
+  m=${m%.ko}
   [ -f "$HERE/$m.ko" ] || fail "missing $HERE/$m.ko"
-done
+done < "$ORDERFILE"
 
 [ "$DRY" = 1 ] && { echo "dry run ok, no module loaded"; exit 0; }
 
 echo
-echo "This will load 39 kernel modules on the running device."
+echo "This will load $(wc -l < "$ORDERFILE" | tr -d ' ') kernel modules on the running device."
 printf 'Type y to continue: '
 read ans
 [ "$ans" = "y" ] || { echo "aborted"; exit 1; }
 
-for m in $ORDER; do
+while IFS= read -r module_file || [ -n "$module_file" ]; do
+  [ -n "$module_file" ] || continue
+  m=${module_file##*/}
+  m=${m%.ko}
   if [ -d "/sys/module/$m" ]; then
     echo "skip $m (already loaded)"
     continue
   fi
   echo "insmod $HERE/$m.ko"
   insmod "$HERE/$m.ko" || fail "insmod $m.ko failed (see dmesg; do not force-load)"
-done
+done < "$ORDERFILE"
 
 echo
 echo "Loaded modules:"

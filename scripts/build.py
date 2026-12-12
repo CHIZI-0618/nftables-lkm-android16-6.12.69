@@ -462,6 +462,29 @@ def main():
         dep_lines.append(f'{name}.ko:' + ''.join(f' {p}.ko' for p in providers))
 
     (OUTPUT / 'modules.dep').write_text('\n'.join(dep_lines) + '\n')
+    module_deps = {
+        line.split(':', 1)[0]: line.split(':', 1)[1].split()
+        for line in dep_lines
+    }
+    ordered_modules = []
+    visiting = set()
+    visited = set()
+
+    def visit(module):
+        if module in visiting:
+            sys.exit(f'circular module dependency detected at {module}')
+        if module in visited:
+            return
+        visiting.add(module)
+        for dependency in module_deps[module]:
+            visit(dependency)
+        visiting.remove(module)
+        visited.add(module)
+        ordered_modules.append(module)
+
+    for module in sorted(module_deps):
+        visit(module)
+    (OUTPUT / 'modules.order').write_text('\n'.join(ordered_modules) + '\n')
     shutil.copyfile(src_dir / 'Module.symvers', REPORTS / 'built-module-exports.symvers')
 
     summary = {
