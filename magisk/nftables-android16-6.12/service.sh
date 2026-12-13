@@ -7,10 +7,8 @@ case "$0" in
   *) MODDIR="/data/adb/modules/$MODID" ;;
 esac
 LOG="/data/local/tmp/$MODID.log"
-MARK="/data/adb/$MODID/.loaded"
+MARK="$MODDIR/.loaded"
 BOOT_ID=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)
-
-mkdir -p "/data/adb/$MODID" 2>/dev/null
 
 log() {
   echo "[$(date '+%H:%M:%S')] $*" >> "$LOG" 2>/dev/null
@@ -52,7 +50,7 @@ module_loaded() {
 
 deps_loaded() {
   _module="$1"
-  _line=$(grep -F -m 1 "$_module.ko:" "$DEPFILE" 2>/dev/null)
+  _line=$(grep -m 1 "^${_module}\.ko:" "$DEPFILE" 2>/dev/null)
   [ -n "$_line" ] || {
     log "ERROR: $_module has no entry in modules.dep"
     return 1
@@ -115,6 +113,3 @@ if [ "$fail" -eq 0 ]; then
 else
   log "one or more modules failed; check dmesg and $LOG"
 fi
-
-# Never block the Android boot sequence on module loading.
-exit 0
